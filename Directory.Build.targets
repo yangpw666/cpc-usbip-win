@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Re-force after WDK Toolset.props which defaults Driver_SpectreMitigation to Spectre -->
+<Project>
+  <PropertyGroup>
+    <Driver_SpectreMitigation>false</Driver_SpectreMitigation>
+    <SpectreMitigation>false</SpectreMitigation>
+    <SignMode>Off</SignMode>
+    <ApiValidator_Enable>false</ApiValidator_Enable>
+    <SkipPackageVerification>true</SkipPackageVerification>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- WDK 28000 deprecates ExAllocatePoolWithTag; upstream usbip-win still uses it -->
+      <DisableSpecificWarnings>%(DisableSpecificWarnings);4996</DisableSpecificWarnings>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>

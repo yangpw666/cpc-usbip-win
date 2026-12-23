@@ -56,6 +56,19 @@ DEFINE_GUID(USBIP_NOTIFY_DEVICE_ARRIVAL_EVENT,
 #define IOCTL_USBIP_VHCI_SHUTDOWN_HARDWARE	USBIP_VHCI_IOCTL(0x2)
 #define IOCTL_USBIP_VHCI_GET_PORTS_STATUS	USBIP_VHCI_IOCTL(0x3)
 #define IOCTL_USBIP_VHCI_GET_IMPORTED_DEVICES	USBIP_VHCI_IOCTL(0x4)
+/* SWUSB: ABI handshake for user-space forwarders. Bump SWUSB_ABI_VERSION on any
+ * change to IOCTL codes, structure layouts or read/write PDU semantics. */
+#define IOCTL_SWUSB_GET_VERSION			USBIP_VHCI_IOCTL(0x5)
+
+#define SWUSB_ABI_VERSION	1
+/* major << 16 | minor << 8 | patch */
+#define SWUSB_DRIVER_VERSION	0x00010000
+
+typedef struct _ioctl_swusb_version
+{
+	unsigned long	abi_version;
+	unsigned long	driver_version;
+} ioctl_swusb_version;
 
 #define MAX_VHCI_SERIAL_ID	127
 

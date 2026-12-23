@@ -105,6 +105,17 @@ vhci_ioctl_vhci(pvhci_dev_t vhci, PIO_STACK_LOCATION irpstack, ULONG ioctl_code,
 			status = vhci_unplug_port(vhci, ((ioctl_usbip_vhci_unplug *)buffer)->addr);
 		*poutlen = 0;
 		break;
+	case IOCTL_SWUSB_GET_VERSION:
+		if (*poutlen < sizeof(ioctl_swusb_version)) {
+			status = STATUS_BUFFER_TOO_SMALL;
+			*poutlen = 0;
+			break;
+		}
+		((ioctl_swusb_version *)buffer)->abi_version = SWUSB_ABI_VERSION;
+		((ioctl_swusb_version *)buffer)->driver_version = SWUSB_DRIVER_VERSION;
+		*poutlen = sizeof(ioctl_swusb_version);
+		status = STATUS_SUCCESS;
+		break;
 	case IOCTL_GET_HCD_DRIVERKEY_NAME:
 		status = get_hcd_driverkey_name(vhci, buffer, poutlen);
 		break;

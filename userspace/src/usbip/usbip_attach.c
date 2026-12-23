@@ -28,7 +28,26 @@
 
 #include "usbip_dscr.h"
 
-#define ATTACHER	"attacher.exe"
+#define ATTACHER	"SWUSB_attacher.exe"
+
+/* SWUSB: resolve the attacher next to this executable instead of the current directory, so
+ * services can run mg-usbip.exe from any working directory. */
+static const char *
+attacher_path(void)
+{
+	static char	path[MAX_PATH];
+	char	*sep;
+	DWORD	len;
+
+	len = GetModuleFileNameA(NULL, path, MAX_PATH);
+	if (len == 0 || len >= MAX_PATH)
+		return ATTACHER;
+	sep = strrchr(path, '\\');
+	if (sep == NULL || (size_t)(sep + 1 - path) + sizeof(ATTACHER) > MAX_PATH)
+		return ATTACHER;
+	strcpy_s(sep + 1, MAX_PATH - (sep + 1 - path), ATTACHER);
+	return path;
+}
 
 static const char usbip_attach_usage_string[] =
 	"usbip attach <args>\n"
@@ -234,7 +253,7 @@ execute_attacher(HANDLE hdev, SOCKET sockfd, int rhport)
 	si.dwFlags = STARTF_USESTDHANDLES;
 	ZeroMemory(&pi, sizeof(pi));
 
-	res = CreateProcess(ATTACHER, ATTACHER, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+	res = CreateProcessA(attacher_path(), NULL, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
 	if (!res) {
 		DWORD	err = GetLastError();
 		if (err == ERROR_FILE_NOT_FOUND)
@@ -330,7 +349,7 @@ check_attacher(void)
 {
 	DWORD	bintype;
 
-	if (!GetBinaryType(ATTACHER, &bintype))
+	if (!GetBinaryTypeA(attacher_path(), &bintype))
 		return FALSE;
 	return TRUE;
 }

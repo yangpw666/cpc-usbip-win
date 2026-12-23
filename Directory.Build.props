@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Local-only: reuse usbip-win2 NuGet WDK/SDK so VS2022 can build without registered SDK 10.0.28000 -->
+<Project>
+  <PropertyGroup>
+    <UsbipWin2Packages>$(MSBuildThisFileDirectory)..\usbip-win2\packages\</UsbipWin2Packages>
+  </PropertyGroup>
+  <Import Project="$(UsbipWin2Packages)Microsoft.Windows.SDK.CPP.10.0.28000.2705\build\native\Microsoft.Windows.SDK.cpp.props"
+          Condition="Exists('$(UsbipWin2Packages)Microsoft.Windows.SDK.CPP.10.0.28000.2705\build\native\Microsoft.Windows.SDK.cpp.props')" />
+  <Import Project="$(UsbipWin2Packages)Microsoft.Windows.SDK.CPP.x64.10.0.28000.2705\build\native\Microsoft.Windows.SDK.cpp.x64.props"
+          Condition="'$(Platform)' == 'x64' and Exists('$(UsbipWin2Packages)Microsoft.Windows.SDK.CPP.x64.10.0.28000.2705\build\native\Microsoft.Windows.SDK.cpp.x64.props')" />
+  <Import Project="$(UsbipWin2Packages)Microsoft.Windows.WDK.x64.10.0.28000.2526\build\native\Microsoft.Windows.WDK.x64.props"
+          Condition="'$(Platform)' == 'x64' and Exists('$(UsbipWin2Packages)Microsoft.Windows.WDK.x64.10.0.28000.2526\build\native\Microsoft.Windows.WDK.x64.props')" />
+  <!-- PlatformToolset is not yet set when Directory.Build.props loads; apply globally for this local build. -->
+  <PropertyGroup>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)' == '' or '$(WindowsTargetPlatformVersion)' == '10.0'">10.0.28000.0</WindowsTargetPlatformVersion>
+    <SignMode Condition="'$(SignMode)' == ''">Off</SignMode>
+    <Driver_SpectreMitigation>false</Driver_SpectreMitigation>
+    <SpectreMitigation>false</SpectreMitigation>
+    <SkipPackageVerification>true</SkipPackageVerification>
+    <ApiValidator_Enable>false</ApiValidator_Enable>
+  </PropertyGroup>
+</Project>

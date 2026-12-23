@@ -3,8 +3,8 @@
 #include "basetype.h"
 #include "vhci_dev.h"
 
-#define HWID_ROOT	L"USBIPWIN\\root"
-#define HWID_VHCI	L"USBIPWIN\\vhci"
+#define HWID_ROOT	L"SWUSB\\root"
+#define HWID_VHCI	L"SWUSB\\vhci"
 
 #define VHUB_PREFIX	L"USB\\ROOT_HUB"
 #define VHUB_VID	L"1209"

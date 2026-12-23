@@ -25,8 +25,8 @@ typedef struct {
 } drv_info_t;
 
 static drv_info_t	drv_infos[] = {
-	{ "root", "usbip_root.inf", "Standard.NTamd64", "usbip-win VHCI Root", "USBIPWIN\\root\0", "ROOT\\USBIP\\root", "System" },
-	{ "vhci(wdm)", "usbip_vhci.inf", "Standard.NTamd64", "usbip-win VHCI", "USBIPWIN\\vhci", NULL, NULL },
+	{ "root", "SWUSB_root.inf", "Standard.NTamd64", "SWUSB Root", "SWUSB\\root\0", "ROOT\\SWUSB\\root", "System" },
+	{ "vhci(wdm)", "SWUSB.inf", "Standard.NTamd64", "SWUSB Virtual Host Controller", "SWUSB\\vhci", NULL, NULL },
 	{ "vhci(ude)", "usbip_vhci_ude.inf", "Standard.NTamd64", "usbip-win VHCI(ude)", "root\\vhci_ude", "ROOT\\USB\\0000", "USB" }
 };
 
@@ -220,7 +220,7 @@ install_driver_package(drv_info_t *pinfo)
 		switch (err) {
 		case ERROR_FILE_NOT_FOUND:
 			res = ERR_NOTEXIST;
-			dbg("usbip_%s.inf or usbip_vhci.sys file not found", pinfo->name);
+			dbg("%s or driver binary file not found", pinfo->inf_filename);
 			break;
 		case ERROR_ACCESS_DENIED:
 			res = ERR_ACCESS;
@@ -423,7 +423,7 @@ check_files(const char *fnames[], BOOL verbose)
 static BOOL
 check_files_wdm(BOOL verbose)
 {
-	const char	*fnames[] = { "usbip_vhci.sys", "usbip_vhci.inf", "usbip_vhci.cat", "usbip_root.inf", NULL };
+	const char	*fnames[] = { "SWUSB.sys", "SWUSB.inf", "SWUSB.cat", "SWUSB_root.inf", NULL };
 
 	return check_files(fnames, verbose);
 }
@@ -450,6 +450,9 @@ install_vhci_wdm(void)
 		switch (ret) {
 		case ERR_ACCESS:
 			err("access denied: make sure you are running as administrator");
+			break;
+		case ERR_CERTIFICATE:
+			err("\"USBIP Test\" certificate not found. Please install first!");
 			break;
 		default:
 			err("cannot install vhci driver package");
