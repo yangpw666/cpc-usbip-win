@@ -33,8 +33,9 @@
   - Right-click on the `Project > Properties > Driver Signing > Test Certificate`
   - Browse to `driver/usbip_test.pfx` (password: usbip)
 - Build solution or desired project
-- Final binaries are created under `{Debug,Release}/{x64,Win32}`.
+- Final binaries are created under `{Debug,Release}/{x64,Win32}` at the repository root.
 - Compiler intermediate files (`.obj`, `.tlog`, WPP generated headers) are created under `build/{Debug,Release}/{x64,Win32}/{project}/`.
+- Building a single `.vcxproj` uses the same repository-root output directories, not a `Release` folder next to the project file.
 
 ### Scripted build
 

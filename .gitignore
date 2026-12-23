@@ -5,6 +5,8 @@
 /Debug
 /Release
 /build
+**/Release/
+**/Debug/
 .wdk-overlay
 /dist
 /tmp

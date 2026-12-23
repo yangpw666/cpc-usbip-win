@@ -2,6 +2,9 @@
 <!-- Local-only: reuse usbip-win2 NuGet WDK/SDK so VS2022 can build without registered SDK 10.0.28000 -->
 <Project>
   <PropertyGroup>
+    <RepoRoot>$([MSBuild]::EnsureTrailingSlash('$(MSBuildThisFileDirectory)'))</RepoRoot>
+    <!-- Standalone vcxproj builds set SolutionDir to the project folder; keep outputs at repo root. -->
+    <SolutionDir Condition="'$(SolutionDir)' == '' or !Exists('$(SolutionDir)usbip_win.sln')">$(RepoRoot)</SolutionDir>
     <UsbipWin2Packages>$(MSBuildThisFileDirectory)..\usbip-win2\packages\</UsbipWin2Packages>
   </PropertyGroup>
   <Import Project="$(UsbipWin2Packages)Microsoft.Windows.SDK.CPP.10.0.28000.2705\build\native\Microsoft.Windows.SDK.cpp.props"

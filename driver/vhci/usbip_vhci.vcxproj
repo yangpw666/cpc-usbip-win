@@ -126,32 +126,32 @@
   <PropertyGroup />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
-    <OutDir>$(SolutionDir)$(ConfigurationName)\$(Platform)\</OutDir>
-    <IntDir>$(SolutionDir)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
+    <OutDir>$(RepoRoot)$(ConfigurationName)\$(Platform)\</OutDir>
+    <IntDir>$(RepoRoot)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
     <Inf2CatUseLocalTime>true</Inf2CatUseLocalTime>
     <Inf2CatVerbose>true</Inf2CatVerbose>
     <EnableInf2cat>false</EnableInf2cat>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
-    <OutDir>$(SolutionDir)$(ConfigurationName)\$(Platform)\</OutDir>
-    <IntDir>$(SolutionDir)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
+    <OutDir>$(RepoRoot)$(ConfigurationName)\$(Platform)\</OutDir>
+    <IntDir>$(RepoRoot)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
     <Inf2CatUseLocalTime>true</Inf2CatUseLocalTime>
     <Inf2CatVerbose>true</Inf2CatVerbose>
     <EnableInf2cat>false</EnableInf2cat>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
-    <OutDir>$(SolutionDir)$(ConfigurationName)\$(Platform)\</OutDir>
-    <IntDir>$(SolutionDir)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
+    <OutDir>$(RepoRoot)$(ConfigurationName)\$(Platform)\</OutDir>
+    <IntDir>$(RepoRoot)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
     <Inf2CatUseLocalTime>true</Inf2CatUseLocalTime>
     <Inf2CatVerbose>true</Inf2CatVerbose>
     <EnableInf2cat>false</EnableInf2cat>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
-    <OutDir>$(SolutionDir)$(ConfigurationName)\$(Platform)\</OutDir>
-    <IntDir>$(SolutionDir)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
+    <OutDir>$(RepoRoot)$(ConfigurationName)\$(Platform)\</OutDir>
+    <IntDir>$(RepoRoot)build\$(Configuration)\$(Platform)\$(ProjectName)\</IntDir>
     <Inf2CatUseLocalTime>true</Inf2CatUseLocalTime>
     <Inf2CatVerbose>true</Inf2CatVerbose>
     <EnableInf2cat>false</EnableInf2cat>
@@ -173,7 +173,7 @@
       <TimeStamp>0.3.5.0</TimeStamp>
     </Inf>
     <PostBuildEvent>
-      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(SolutionDir)/driver/usbip_test.pfx
+      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(RepoRoot)driver/usbip_test.pfx
 </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -194,7 +194,7 @@
       <TimeStamp>0.3.5.0</TimeStamp>
     </Inf>
     <PostBuildEvent>
-      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(SolutionDir)/driver/usbip_test.pfx
+      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(RepoRoot)driver/usbip_test.pfx
 </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -216,7 +216,7 @@
       <TimeStamp>0.3.5.0</TimeStamp>
     </Inf>
     <PostBuildEvent>
-      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(SolutionDir)/driver/usbip_test.pfx
+      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(RepoRoot)driver/usbip_test.pfx
 </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -238,7 +238,7 @@
       <TimeStamp>0.3.5.0</TimeStamp>
     </Inf>
     <PostBuildEvent>
-      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(SolutionDir)/driver/usbip_test.pfx
+      <Command>gencat.bat $(OutDir) 10_$(DDKPlatform) $(RepoRoot)driver/usbip_test.pfx
 </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
