@@ -18,7 +18,7 @@ get_hcd_driverkey_name(pvhci_dev_t vhci, PVOID buffer, PULONG poutlen)
 	ULONG	outlen_res, drvkey_buflen;
 	LPWSTR	drvkey;
 
-	drvkey = get_device_prop(vhci->common.child_pdo->Self, DevicePropertyDriverKeyName, &drvkey_buflen);
+	drvkey = get_device_prop(vhci->common.pdo, DevicePropertyDriverKeyName, &drvkey_buflen);
 	if (drvkey == NULL) {
 		DBGW(DBG_IOCTL, "failed to get vhci driver key\n");
 		return STATUS_UNSUCCESSFUL;
@@ -120,7 +120,7 @@ vhci_ioctl_vhci(pvhci_dev_t vhci, PIO_STACK_LOCATION irpstack, ULONG ioctl_code,
 		status = get_hcd_driverkey_name(vhci, buffer, poutlen);
 		break;
 	case IOCTL_USB_GET_ROOT_HUB_NAME:
-		status = vhub_get_roothub_name(DEVOBJ_TO_VHUB(vhci->common.child_pdo->fdo->Self), buffer, inlen, poutlen);
+		status = vhub_get_roothub_name(VHUB_FROM_VHCI(vhci), buffer, inlen, poutlen);
 		break;
 	case IOCTL_USB_USER_REQUEST:
 		status = vhci_ioctl_user_request(vhci, buffer, inlen, poutlen);

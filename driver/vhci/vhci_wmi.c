@@ -41,15 +41,14 @@ vhci_system_control(__in PDEVICE_OBJECT devobj, __in PIRP irp)
 
 	irpstack = IoGetCurrentIrpStackLocation(irp);
 
-	if (!IS_DEVOBJ_VHCI(devobj)) {
+	vhci = vhci_from_devobj(devobj);
+	if (vhci == NULL) {
 		// The vpdo, just complete the request with the current status
 		DBGI(DBG_WMI, "non-vhci: skip: minor:%s\n", dbg_wmi_minor(irpstack->MinorFunction));
 		status = irp->IoStatus.Status;
 		IoCompleteRequest(irp, IO_NO_INCREMENT);
 		return status;
 	}
-
-	vhci = DEVOBJ_TO_VHCI(devobj);
 
 	DBGI(DBG_WMI, "vhci: %s\n", dbg_wmi_minor(irpstack->MinorFunction));
 

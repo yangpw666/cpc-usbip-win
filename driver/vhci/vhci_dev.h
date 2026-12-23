@@ -18,7 +18,7 @@
 
 #define TO_DEVOBJ(vdev)		((vdev)->common.Self)
 
-#define VHUB_FROM_VHCI(vhci)	((pvhub_dev_t)(vhci)->common.child_pdo ? (pvhub_dev_t)(vhci)->common.child_pdo->fdo: NULL)
+#define VHUB_FROM_VHCI(vhci)	((pvhub_dev_t)(vhci)->common.child_pdo)
 #define VHUB_FROM_VPDO(vpdo)	((pvhub_dev_t)(vpdo)->common.parent)
 
 #define IS_FDO(type)		((type) == VDEV_ROOT || (type) == VDEV_VHCI || (type) == VDEV_VHUB)
@@ -196,6 +196,12 @@ typedef struct
 
 PDEVICE_OBJECT
 vdev_create(PDRIVER_OBJECT drvobj, vdev_type_t type);
+
+pvdev_t
+vhci_find_vdev(PDRIVER_OBJECT drvobj, vdev_type_t type);
+
+pvhci_dev_t
+vhci_from_devobj(PDEVICE_OBJECT devobj);
 
 void vdev_add_ref(pvdev_t vdev);
 void vdev_del_ref(pvdev_t vdev);

@@ -8,7 +8,7 @@ param(
 )
 
 # Builds the WDM vhci driver and its installer, then packages them as SWUSB:
-#   dist\SWUSB\{SWUSB.sys,SWUSB.inf,SWUSB.cat,mg-usbip.exe,SWUSB_test.cer}
+#   dist\SWUSB\{SWUSB.sys,SWUSB.inf,SWUSB.cat,mg-usbip.exe,SWUSB_test.cer,SWUSB驱动安装.md}
 #   dist\SWUSB-x64.zip
 # Intermediate compile files are written to build\ by scripts\build.ps1.
 $ErrorActionPreference = "Stop"
@@ -52,7 +52,14 @@ if (-not $SkipBuild) {
   & (Join-Path $PSScriptRoot "build.ps1") @buildArgs
 }
 
-if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
+if (Test-Path $dist) {
+  try {
+    Remove-Item -Recurse -Force $dist -ErrorAction Stop
+  }
+  catch {
+    Get-ChildItem -Force $dist | Remove-Item -Recurse -Force
+  }
+}
 New-Item -ItemType Directory -Force $dist | Out-Null
 foreach ($f in @("SWUSB.sys", "SWUSB.inf", "mg-usbip.exe")) {
   $src = Join-Path $out $f
@@ -80,6 +87,10 @@ if (-not $SkipSign) {
   $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($Pfx, $PfxPassword)
   [IO.File]::WriteAllBytes((Join-Path $dist "SWUSB_test.cer"), $cert.Export("Cert"))
 }
+
+$installDoc = Join-Path $root "docs\SWUSB驱动安装.md"
+if (-not (Test-Path $installDoc)) { throw "missing install document $installDoc" }
+Copy-Item $installDoc (Join-Path $dist "SWUSB驱动安装.md")
 
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip

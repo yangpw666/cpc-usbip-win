@@ -36,9 +36,17 @@ vhci_ioctl(__in PDEVICE_OBJECT devobj, __in PIRP irp)
 	outlen = irpstack->Parameters.DeviceIoControl.OutputBufferLength;
 
 	switch (DEVOBJ_VDEV_TYPE(devobj)) {
-	case VDEV_VHCI:
-		status = vhci_ioctl_vhci(DEVOBJ_TO_VHCI(devobj), irpstack, ioctl_code, buffer, inlen, &outlen);
+	case VDEV_ROOT:
+	case VDEV_VHCI: {
+		pvhci_dev_t	vhci = vhci_from_devobj(devobj);
+		if (vhci == NULL) {
+			status = STATUS_NO_SUCH_DEVICE;
+			outlen = 0;
+			break;
+		}
+		status = vhci_ioctl_vhci(vhci, irpstack, ioctl_code, buffer, inlen, &outlen);
 		break;
+	}
 	case VDEV_VHUB:
 		status = vhci_ioctl_vhub(DEVOBJ_TO_VHUB(devobj), irp, ioctl_code, buffer, inlen, &outlen);
 		break;

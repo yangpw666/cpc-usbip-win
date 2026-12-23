@@ -121,8 +121,10 @@ vhci_cleanup(__in PDEVICE_OBJECT devobj, __in PIRP irp)
 		IoCompleteRequest(irp, IO_NO_INCREMENT);
 		return STATUS_NO_SUCH_DEVICE;
 	}
-	if (IS_DEVOBJ_VHCI(devobj)) {
-		cleanup_vpdo(DEVOBJ_TO_VHCI(devobj), irp);
+	{
+		pvhci_dev_t	vhci = vhci_from_devobj(devobj);
+		if (vhci != NULL)
+			cleanup_vpdo(vhci, irp);
 	}
 
 	irp->IoStatus.Information = 0;

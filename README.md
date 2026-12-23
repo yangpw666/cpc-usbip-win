@@ -80,13 +80,10 @@ Package contents:
 - `dist\SWUSB\SWUSB.cat`
 - `dist\SWUSB\mg-usbip.exe`
 - `dist\SWUSB\SWUSB_test.cer` (when signing is enabled)
+- `dist\SWUSB\SWUSB驱动安装.md`
 - `dist\SWUSB-x64.zip`
 
-Install from the unpacked `dist\SWUSB` folder with administrator PowerShell:
-
-```powershell
-.\mg-usbip.exe install -w
-```
+Driver installation, certificate import, attach and uninstall steps are in [`docs/SWUSB驱动安装.md`](docs/SWUSB驱动安装.md).
 
 `build/`, `dist/`, `Debug/` and `Release/` are local artifacts and are not committed.
 
@@ -130,62 +127,29 @@ usbip.exe list -l
   - `# usbip attach -r <usbip server ip> -b 1-59`
 
 ### Windows USB/IP client
-- Currently, there are 2 versions for a VHCI driver with different installation procedures:
-  - `vhci(wdm)`: original version, implemented via WDM (Windows Driver Model);
-  - `vhci(ude)`: newly developed version to fully support USB applications and implemented via UDE (USB Device Emulation) which is MS provided USB virtualization framework over KMDF (Kernel-Model Driver Framework).
+
+SWUSB client installation is documented in [`docs/SWUSB驱动安装.md`](docs/SWUSB驱动安装.md). Use the packaged files in `dist\SWUSB`.
+
 - Prepare a Linux machine as a USB/IP server or Windows usbip-win stub server - (tested on Ubuntu 16.04 (kernel 4.15.0-29), 18.04, 20.04)
   - `# modprobe usbip-host`
   - You can use virtual [usbip-vstub](https://github.com/cezanne/usbip-vstub) as a stub server
 - Run usbipd on a USB/IP server (Linux)
   - `# usbipd -4 -d`
-- Install USB/IP test certificate
-  - Install `driver/usbip_test.pfx` (password: usbip)
-  - Certificate should be installed into
-    1. "Trusted Root Certification Authority" in "Local Computer" (not current user) *and*
-    2. "Trusted Publishers" in "Local Computer" (not current user)
-- Enable test signing
+- Install the test certificate from `dist\SWUSB\SWUSB_test.cer` into Local Computer stores:
+  1. Trusted Root Certification Authorities
+  2. Trusted Publishers
+- Enable test signing and reboot:
   - `> bcdedit.exe /set TESTSIGNING ON`
-  - reboot the system to apply
-- Copy VHCI driver files into a folder in target machine
-  - If you're testing `vhci(ude)`, copy `usbip.exe`, `usbip_vhci_ude.sys`, `usbip_vhci_ude.inf`, `usbip_vhci_ude.cat` into a folder in target machine;
-  - If you're testing `vhci(wdm)`, copy `usbip.exe`, `usbip_vhci.sys`, `usbip_vhci.inf`, `usbip_root.inf`, `usbip_vhci.cat` into a folder in target machine;
-  - You can find all files in output folder after build or on [release](https://github.com/cezanne/usbip-win/releases) page.
-- Install USB/IP VHCI driver
-  - You can install using `usbip.exe` or manually
-  - Using `usbip.exe` install command
-    - Run PowerShell or CMD as an Administrator
-    - `PS> usbip.exe install`
-    - The previous command will install a UDE driver or a WDM driver depending on the available files
-      - (UDE version first)
-    - `PS> usbip.exe install -u` if UDE driver only
-    - `PS> usbip.exe install -w` if WDM driver only
-  - Manual Installation for vhci(ude)
-    - Run PowerShell or CMD as an Administrator
-    - `PS> pnputil /add-driver usbip_vhci_ude.inf`
-    - Start Device manager
-    - Choose "Add Legacy Hardware" from the "Action" menu.
-    - Select "Install the hardware that I manually select from the list".
-    - Click "Next".
-    - Click "Have Disk", click "Browse", choose the copied folder, and click "OK".
-    - Click on the "usbip-win VHCI(ude)", and then click "Next".
-    - Click Finish at "Completing the Add/Remove Hardware Wizard".	 
-  - Manual Installation for vhci(wdm)
-    - Run PowerShell or CMD as an Administrator
-    - `PS> pnputil /add-driver usbip_vhci.inf`
-    - Start Device manager
-    - Choose "Add Legacy Hardware" from the "Action" menu.
-    - Select "Install the hardware that I manually select from the list".
-    - Click "Next".
-    - Click "Have Disk", click "Browse", choose the copied folder, and click "OK".
-    - Click on the "USB/IP VHCI Root", and then click "Next".
-    - Click Finish at "Completing the Add/Remove Hardware Wizard".
-- Attach a remote USB device
-  - `PS> usbip.exe attach -r <usbip server ip> -b 2-2`
-- Uninstall driver
-  - `PS> usbip.exe uninstall`
-- Disable test signing
+- Install the SWUSB driver from the package folder with administrator PowerShell:
+  - `PS> .\mg-usbip.exe install -w`
+- Attach a remote USB device:
+  - `PS> .\mg-usbip.exe attach -r <usbip server ip> -b 2-2`
+- Uninstall driver:
+  - `PS> .\mg-usbip.exe uninstall -w`
+- Disable test signing and reboot:
   - `> bcdedit.exe /set TESTSIGNING OFF`
-  - reboot the system to apply
+
+The UDE driver (`usbip_vhci_ude`) remains in the tree for full-solution builds. SWUSB packaging uses the WDM driver only.
 
 ### Reporting Bugs
 - `usbip-win` is not yet ready for production use. We could find the problems with detailed logs.

@@ -100,6 +100,25 @@ pnp_start_device(pvdev_t vdev, PIRP irp)
 		}
 	}
 	switch (vdev->type) {
+	case VDEV_ROOT: {
+		pvhci_dev_t	vhci = (pvhci_dev_t)vhci_find_vdev(vdev->Self->DriverObject, VDEV_VHCI);
+		pvhub_dev_t	vhub = (pvhub_dev_t)vhci_find_vdev(vdev->Self->DriverObject, VDEV_VHUB);
+
+		if (vhci == NULL || vhub == NULL) {
+			status = STATUS_NO_SUCH_DEVICE;
+			break;
+		}
+		status = start_vhci(vhci);
+		if (NT_SUCCESS(status))
+			status = start_vhub(vhub);
+		if (NT_SUCCESS(status)) {
+			SET_NEW_PNP_STATE(&vhci->common, Started);
+			SET_NEW_PNP_STATE(&vhub->common, Started);
+			vhci->common.DevicePowerState = PowerDeviceD0;
+			vhub->common.DevicePowerState = PowerDeviceD0;
+		}
+		break;
+	}
 	case VDEV_VHCI:
 		status = start_vhci((pvhci_dev_t)vdev);
 		break;

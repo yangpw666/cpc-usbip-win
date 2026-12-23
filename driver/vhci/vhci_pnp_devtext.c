@@ -8,7 +8,7 @@ static LPCWSTR vdev_descs[] = {
 };
 
 static LPCWSTR vdev_locinfos[] = {
-	L"None", L"Root", L"Root", L"VHCI", L"VHCI", L"HPDO"
+	L"None", L"Root", L"Root", L"VHCI", L"VHCI", L"SWUSB"
 };
 
 PAGEABLE NTSTATUS

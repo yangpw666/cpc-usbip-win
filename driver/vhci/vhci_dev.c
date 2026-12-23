@@ -92,6 +92,43 @@ vdev_create(PDRIVER_OBJECT drvobj, vdev_type_t type)
 	return devobj;
 }
 
+PAGEABLE pvdev_t
+vhci_find_vdev(PDRIVER_OBJECT drvobj, vdev_type_t type)
+{
+	PDEVICE_OBJECT	devobj;
+
+	PAGED_CODE();
+
+	if (drvobj == NULL)
+		return NULL;
+
+	devobj = drvobj->DeviceObject;
+	while (devobj) {
+		if (devobj->DeviceExtension != NULL && DEVOBJ_VDEV_TYPE(devobj) == type)
+			return DEVOBJ_TO_VDEV(devobj);
+		devobj = devobj->NextDevice;
+	}
+	return NULL;
+}
+
+PAGEABLE pvhci_dev_t
+vhci_from_devobj(PDEVICE_OBJECT devobj)
+{
+	pvdev_t	vdev;
+
+	PAGED_CODE();
+
+	if (devobj == NULL || devobj->DeviceExtension == NULL)
+		return NULL;
+
+	vdev = DEVOBJ_TO_VDEV(devobj);
+	if (vdev->type == VDEV_VHCI)
+		return (pvhci_dev_t)vdev;
+	if (vdev->type == VDEV_ROOT)
+		return (pvhci_dev_t)vhci_find_vdev(devobj->DriverObject, VDEV_VHCI);
+	return NULL;
+}
+
 void
 vdev_add_ref(pvdev_t vdev)
 {

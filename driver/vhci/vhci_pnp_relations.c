@@ -193,8 +193,14 @@ get_self_dev_relation(pvdev_t vdev)
 static PAGEABLE NTSTATUS
 get_bus_relations(pvdev_t vdev, PDEVICE_RELATIONS *pdev_relations)
 {
+	pvhub_dev_t	vhub;
+
 	switch (vdev->type) {
 	case VDEV_ROOT:
+		vhub = (pvhub_dev_t)vhci_find_vdev(vdev->Self->DriverObject, VDEV_VHUB);
+		if (vhub == NULL)
+			return STATUS_NO_SUCH_DEVICE;
+		return get_bus_relations_vhub(vhub, pdev_relations);
 	case VDEV_VHCI:
 		return get_bus_relations_1_child(vdev, pdev_relations);
 	case VDEV_VHUB:

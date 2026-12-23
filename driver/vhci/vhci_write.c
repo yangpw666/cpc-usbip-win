@@ -1,4 +1,5 @@
 #include "vhci.h"
+#include "vhci_dev.h"
 
 #include "usbip_proto.h"
 #include "usbreq.h"
@@ -458,15 +459,14 @@ vhci_write(__in PDEVICE_OBJECT devobj, __in PIRP irp)
 
 	DBGI(DBG_GENERAL | DBG_WRITE, "vhci_write: Enter: len:%u, irp:%p\n", irpstack->Parameters.Write.Length, irp);
 
-	if (!IS_DEVOBJ_VHCI(devobj)) {
+	vhci = vhci_from_devobj(devobj);
+	if (vhci == NULL) {
 		DBGE(DBG_WRITE, "write for non-vhci is not allowed\n");
 
 		irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
 		IoCompleteRequest(irp, IO_NO_INCREMENT);
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
-
-	vhci = DEVOBJ_TO_VHCI(devobj);
 
 	if (vhci->common.DevicePnPState == Deleted) {
 		status = STATUS_NO_SUCH_DEVICE;

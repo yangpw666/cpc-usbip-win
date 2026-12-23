@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <setupapi.h>
+#include <cfgmgr32.h>
 #include <newdev.h>
 #include <io.h>
 
@@ -25,12 +26,13 @@ typedef struct {
 } drv_info_t;
 
 static drv_info_t	drv_infos[] = {
-	{ "root", "SWUSB.inf", "Standard.NTamd64", "SWUSB Root", "root\\SWUSB\0", "ROOT\\SWUSB\\root", "USB" },
+	{ "root", "SWUSB.inf", "Standard.NTamd64", "SWUSB", "root\\SWUSB\0", "ROOT\\SWUSB\\root", "System" },
 	{ "vhci(wdm)", "SWUSB.inf", "Standard.NTamd64", "SWUSB Virtual Host Controller", "SWUSB\\vhci", NULL, NULL },
 	{ "vhci(ude)", "usbip_vhci_ude.inf", "Standard.NTamd64", "usbip-win VHCI(ude)", "root\\vhci_ude", "ROOT\\USB\\0000", "USB" }
 };
 
 static BOOL	only_wdm, only_ude, force;
+static DWORD	install_last_error;
 
 void
 usbip_install_usage(void)
@@ -96,30 +98,277 @@ get_source_inf_path(drv_info_t *pinfo)
 }
 
 static BOOL
+is_wdm_swusb_pinfo(drv_info_t *pinfo)
+{
+	return pinfo->inf_filename && _stricmp(pinfo->inf_filename, "SWUSB.inf") == 0;
+}
+
+static char *
+get_windows_inf_path(const char *inf_name)
+{
+	char	windir[MAX_PATH];
+	char	path[MAX_PATH];
+
+	if (inf_name == NULL)
+		return NULL;
+	if (strchr(inf_name, '\\') != NULL)
+		return _strdup(inf_name);
+	if (GetWindowsDirectory(windir, MAX_PATH) == 0)
+		return NULL;
+	snprintf(path, MAX_PATH, "%s\\inf\\%s", windir, inf_name);
+	return _strdup(path);
+}
+
+static BOOL
+inf_has_hwid(HINF hinf, drv_info_t *pinfo)
+{
+	INFCONTEXT	ctx;
+	char	hwid[128];
+	DWORD	reqsize;
+
+	if (!SetupFindFirstLine(hinf, pinfo->hwid_inf_section, NULL, &ctx))
+		return FALSE;
+	do {
+		if (SetupGetStringField(&ctx, 2, hwid, sizeof(hwid), &reqsize) &&
+				_stricmp(hwid, pinfo->hwid) == 0)
+			return TRUE;
+	} while (SetupFindNextLine(&ctx, &ctx));
+	return FALSE;
+}
+
+static BOOL
+inf_field_iequals(HINF hinf, const char *section, const char *key, const char *expected)
+{
+	INFCONTEXT	ctx;
+	char	value[128];
+	DWORD	reqsize;
+
+	if (!SetupFindFirstLine(hinf, section, key, &ctx))
+		return FALSE;
+	if (!SetupGetStringField(&ctx, 1, value, sizeof(value), &reqsize))
+		return FALSE;
+	return _stricmp(value, expected) == 0;
+}
+
+static BOOL
+is_swusb_oem_inf(HINF hinf)
+{
+	if (!inf_field_iequals(hinf, "Version", "CatalogFile", "SWUSB.cat"))
+		return FALSE;
+	/* Accept both the new unique provider key and older SWUSB packages. */
+	return inf_field_iequals(hinf, "Version", "Provider", "SWUSB") ||
+		inf_field_iequals(hinf, "Strings", "SWUSB_Provider", "SWUSB") ||
+		inf_field_iequals(hinf, "Strings", "Provider", "SWUSB");
+}
+
+static BOOL
 is_driver_oem_inf(drv_info_t *pinfo, const char *inf_path)
 {
 	HINF	hinf;
-	INFCONTEXT	ctx;
 	BOOL	found = FALSE;
+	char	*full_path;
 
-	hinf = SetupOpenInfFile(inf_path, NULL, INF_STYLE_WIN4, NULL);
+	full_path = get_windows_inf_path(inf_path);
+	if (full_path == NULL)
+		return FALSE;
+
+	hinf = SetupOpenInfFile(full_path, NULL, INF_STYLE_WIN4, NULL);
+	free(full_path);
 	if (hinf == INVALID_HANDLE_VALUE) {
 		dbg("cannot open inf file: %s", inf_path);
 		return FALSE;
 	}
 
-	if (SetupFindFirstLine(hinf, pinfo->hwid_inf_section, pinfo->hwid_inf_key, &ctx)) {
-		char	hwid[32];
-		DWORD	reqsize;
-
-		if (SetupGetStringField(&ctx, 2, hwid, 32, &reqsize)) {
-			if (_stricmp(hwid, pinfo->hwid) == 0)
-				found = TRUE;
-		}
+	if (inf_has_hwid(hinf, pinfo)) {
+		if (is_wdm_swusb_pinfo(pinfo))
+			found = is_swusb_oem_inf(hinf);
+		else
+			found = TRUE;
 	}
 
 	SetupCloseInfFile(hinf);
 	return found;
+}
+
+static BOOL
+inf_path_is_swusb_package(const char *inf_path)
+{
+	drv_info_t	*pinfo = &drv_infos[DRIVER_ROOT];
+
+	if (inf_path == NULL || inf_path[0] == '\0')
+		return FALSE;
+	return is_driver_oem_inf(pinfo, inf_path);
+}
+
+static BOOL
+is_swusb_device_id(const char *instance_id)
+{
+	if (instance_id == NULL)
+		return FALSE;
+	if (_strnicmp(instance_id, "ROOT\\SWUSB\\", 11) == 0)
+		return TRUE;
+	if (_strnicmp(instance_id, "SWUSB\\", 6) == 0)
+		return TRUE;
+	if (_strnicmp(instance_id, "USB\\ROOT_HUB&VID_1209&PID_8250", 29) == 0)
+		return TRUE;
+	return FALSE;
+}
+
+static const char *
+inf_basename(const char *inf_path)
+{
+	const char	*base;
+
+	if (inf_path == NULL)
+		return "";
+	base = strrchr(inf_path, '\\');
+	return base ? base + 1 : inf_path;
+}
+
+static BOOL
+get_device_inf_path(HDEVINFO hdevinfoset, PSP_DEVINFO_DATA pdevinfo, char *inf_path, DWORD inf_path_size)
+{
+	HKEY	hkey;
+	DWORD	type, size;
+
+	inf_path[0] = '\0';
+	hkey = SetupDiOpenDevRegKey(hdevinfoset, pdevinfo, DICS_FLAG_GLOBAL, 0, DIREG_DRV, KEY_READ);
+	if (hkey == INVALID_HANDLE_VALUE)
+		return FALSE;
+	size = inf_path_size;
+	if (RegQueryValueEx(hkey, "InfPath", NULL, &type, (LPBYTE)inf_path, &size) != ERROR_SUCCESS ||
+			type != REG_SZ) {
+		RegCloseKey(hkey);
+		inf_path[0] = '\0';
+		return FALSE;
+	}
+	RegCloseKey(hkey);
+	return TRUE;
+}
+
+static BOOL
+device_has_hwid(HDEVINFO hdevinfoset, PSP_DEVINFO_DATA pdevinfo, const char *hwid)
+{
+	char	buf[1024];
+	char	*id;
+
+	memset(buf, 0, sizeof(buf));
+	if (!SetupDiGetDeviceRegistryProperty(hdevinfoset, pdevinfo, SPDRP_HARDWAREID, NULL,
+			(PBYTE)buf, sizeof(buf) - 2, NULL))
+		return FALSE;
+	for (id = buf; *id; id += strlen(id) + 1) {
+		if (_stricmp(id, hwid) == 0)
+			return TRUE;
+	}
+	return FALSE;
+}
+
+static BOOL
+oem_inf_used_by_any_device(const char *oem_inf_name)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+	DWORD	i;
+
+	hdevinfoset = SetupDiGetClassDevs(NULL, NULL, NULL, DIGCF_ALLCLASSES);
+	if (hdevinfoset == INVALID_HANDLE_VALUE)
+		return TRUE;
+
+	for (i = 0; ; i++) {
+		char	inf_path[MAX_PATH];
+
+		memset(&devinfo, 0, sizeof(devinfo));
+		devinfo.cbSize = sizeof(devinfo);
+		if (!SetupDiEnumDeviceInfo(hdevinfoset, i, &devinfo))
+			break;
+		if (!get_device_inf_path(hdevinfoset, &devinfo, inf_path, sizeof(inf_path)))
+			continue;
+		if (_stricmp(inf_basename(inf_path), inf_basename(oem_inf_name)) == 0) {
+			SetupDiDestroyDeviceInfoList(hdevinfoset);
+			return TRUE;
+		}
+	}
+
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+	return FALSE;
+}
+
+static BOOL
+oem_inf_used_by_foreign_device(const char *oem_inf_name)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+	DWORD	i;
+	BOOL	foreign = FALSE;
+
+	hdevinfoset = SetupDiGetClassDevs(NULL, NULL, NULL, DIGCF_ALLCLASSES);
+	if (hdevinfoset == INVALID_HANDLE_VALUE)
+		return TRUE;
+
+	for (i = 0; ; i++) {
+		char	instance_id[MAX_DEVICE_ID_LEN];
+		char	inf_path[MAX_PATH];
+
+		memset(&devinfo, 0, sizeof(devinfo));
+		devinfo.cbSize = sizeof(devinfo);
+		if (!SetupDiEnumDeviceInfo(hdevinfoset, i, &devinfo))
+			break;
+		if (!SetupDiGetDeviceInstanceId(hdevinfoset, &devinfo, instance_id, sizeof(instance_id), NULL))
+			continue;
+		if (!get_device_inf_path(hdevinfoset, &devinfo, inf_path, sizeof(inf_path)))
+			continue;
+		if (_stricmp(inf_basename(inf_path), inf_basename(oem_inf_name)) == 0 &&
+				!is_swusb_device_id(instance_id)) {
+			dbg("%s is still used by non-SWUSB device %s", oem_inf_name, instance_id);
+			foreign = TRUE;
+			break;
+		}
+	}
+
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+	return foreign;
+}
+
+static BOOL
+hwid_bound_to_foreign_driver(drv_info_t *pinfo)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+	DWORD	i;
+	BOOL	foreign = FALSE;
+
+	if (!is_wdm_swusb_pinfo(pinfo))
+		return FALSE;
+
+	hdevinfoset = SetupDiGetClassDevs(NULL, NULL, NULL, DIGCF_ALLCLASSES);
+	if (hdevinfoset == INVALID_HANDLE_VALUE)
+		return TRUE;
+
+	for (i = 0; ; i++) {
+		char	instance_id[MAX_DEVICE_ID_LEN];
+		char	inf_path[MAX_PATH];
+
+		memset(&devinfo, 0, sizeof(devinfo));
+		devinfo.cbSize = sizeof(devinfo);
+		if (!SetupDiEnumDeviceInfo(hdevinfoset, i, &devinfo))
+			break;
+		if (!device_has_hwid(hdevinfoset, &devinfo, pinfo->hwid))
+			continue;
+		if (!SetupDiGetDeviceInstanceId(hdevinfoset, &devinfo, instance_id, sizeof(instance_id), NULL))
+			continue;
+		if (is_wdm_swusb_pinfo(pinfo) && is_swusb_device_id(instance_id))
+			continue;
+		if (!get_device_inf_path(hdevinfoset, &devinfo, inf_path, sizeof(inf_path)))
+			continue;
+		if (is_wdm_swusb_pinfo(pinfo) && inf_path_is_swusb_package(inf_path))
+			continue;
+		dbg("%s is bound to non-SWUSB driver %s on %s", pinfo->hwid, inf_path, instance_id);
+		foreign = TRUE;
+		break;
+	}
+
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+	return foreign;
 }
 
 static char *
@@ -176,26 +425,91 @@ is_exist_driver_package(drv_info_t *pinfo)
 	oem_inf_name = get_oem_inf(pinfo);
 	if (oem_inf_name == NULL)
 		return FALSE;
+	free(oem_inf_name);
 	return TRUE;
 }
 
 static BOOL
 uninstall_driver_package(drv_info_t *pinfo)
 {
-	char *oem_inf_name;
+	char	*oem_inf_pattern;
+	HANDLE	hFind;
+	WIN32_FIND_DATA	wfd;
+	BOOL	found = FALSE;
+	BOOL	removed = FALSE;
+	BOOL	skipped = FALSE;
 
-	oem_inf_name = get_oem_inf(pinfo);
-	if (oem_inf_name == NULL)
-		return FALSE;
-
-	if (!SetupUninstallOEMInf(oem_inf_name, 0, NULL)) {
-		dbg("failed to uninstall a old %s driver package: 0x%lx", pinfo->name, GetLastError());
-		free(oem_inf_name);
+	oem_inf_pattern = get_oem_inf_pattern();
+	if (oem_inf_pattern == NULL) {
+		dbg("failed to get oem inf pattern");
 		return FALSE;
 	}
-	free(oem_inf_name);
 
-	return TRUE;
+	hFind = FindFirstFile(oem_inf_pattern, &wfd);
+	free(oem_inf_pattern);
+	if (hFind == INVALID_HANDLE_VALUE) {
+		dbg("failed to get oem inf: 0x%lx", GetLastError());
+		return FALSE;
+	}
+
+	do {
+		if (!is_driver_oem_inf(pinfo, wfd.cFileName))
+			continue;
+		found = TRUE;
+		if (oem_inf_used_by_foreign_device(wfd.cFileName)) {
+			info("leave %s in place because another device still references it", wfd.cFileName);
+			skipped = TRUE;
+			continue;
+		}
+		if (!SetupUninstallOEMInf(wfd.cFileName, 0, NULL)) {
+			dbg("failed to uninstall a old %s driver package %s: 0x%lx",
+				pinfo->name, wfd.cFileName, GetLastError());
+			FindClose(hFind);
+			return FALSE;
+		}
+		removed = TRUE;
+	} while (FindNextFile(hFind, &wfd));
+
+	FindClose(hFind);
+
+	if (!found)
+		return FALSE;
+	if (skipped && !removed)
+		return TRUE;
+	return removed || skipped;
+}
+
+static void
+remove_unused_swusb_packages(drv_info_t *pinfo)
+{
+	char	*oem_inf_pattern;
+	HANDLE	hFind;
+	WIN32_FIND_DATA	wfd;
+
+	if (!is_wdm_swusb_pinfo(pinfo))
+		return;
+
+	oem_inf_pattern = get_oem_inf_pattern();
+	if (oem_inf_pattern == NULL)
+		return;
+
+	hFind = FindFirstFile(oem_inf_pattern, &wfd);
+	free(oem_inf_pattern);
+	if (hFind == INVALID_HANDLE_VALUE)
+		return;
+
+	do {
+		if (!is_driver_oem_inf(pinfo, wfd.cFileName))
+			continue;
+		if (oem_inf_used_by_any_device(wfd.cFileName))
+			continue;
+		if (!SetupUninstallOEMInf(wfd.cFileName, 0, NULL))
+			dbg("failed to remove unused SWUSB package %s: 0x%lx", wfd.cFileName, GetLastError());
+		else
+			info("removed unused SWUSB driver package %s", wfd.cFileName);
+	} while (FindNextFile(hFind, &wfd));
+
+	FindClose(hFind);
 }
 
 extern BOOL has_certificate(LPCSTR subject);
@@ -256,6 +570,37 @@ is_exist_device(drv_info_t *pinfo)
 	return exist;
 }
 
+static void
+remove_legacy_swusb_children(void)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+	DWORD	i;
+
+	hdevinfoset = SetupDiGetClassDevs(NULL, NULL, NULL, DIGCF_ALLCLASSES);
+	if (hdevinfoset == INVALID_HANDLE_VALUE)
+		return;
+
+	for (i = 0; ; i++) {
+		char	instance_id[MAX_DEVICE_ID_LEN];
+
+		memset(&devinfo, 0, sizeof(devinfo));
+		devinfo.cbSize = sizeof(devinfo);
+		if (!SetupDiEnumDeviceInfo(hdevinfoset, i, &devinfo))
+			break;
+		if (!SetupDiGetDeviceInstanceId(hdevinfoset, &devinfo, instance_id, sizeof(instance_id), NULL))
+			continue;
+		if (_strnicmp(instance_id, "SWUSB\\", 6) != 0 &&
+		    _strnicmp(instance_id, "USB\\ROOT_HUB&VID_1209&PID_8250", 29) != 0)
+			continue;
+		dbg("removing leftover SWUSB child %s", instance_id);
+		if (!DiUninstallDevice(NULL, hdevinfoset, &devinfo, 0, NULL))
+			dbg("cannot remove leftover %s: 0x%lx", instance_id, GetLastError());
+	}
+
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+}
+
 static BOOL
 uninstall_device(drv_info_t *pinfo)
 {
@@ -295,6 +640,7 @@ create_devinfo(drv_info_t *pinfo, LPGUID pguid_system, HDEVINFO hdevinfoset, PSP
 		return 0;
 
 	err = GetLastError();
+	install_last_error = err;
 	switch (err) {
 	case ERROR_ACCESS_DENIED:
 		dbg("failed to create device info: access denied");
@@ -317,44 +663,191 @@ setup_guid(LPCTSTR classname, LPGUID pguid)
 	return TRUE;
 }
 
+static BOOL
+device_has_expected_class(drv_info_t *pinfo)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+	GUID	guid_class;
+
+	if (!setup_guid(pinfo->devclass, &guid_class))
+		return FALSE;
+
+	hdevinfoset = SetupDiCreateDeviceInfoList(NULL, NULL);
+	if (hdevinfoset == INVALID_HANDLE_VALUE)
+		return FALSE;
+
+	memset(&devinfo, 0, sizeof(devinfo));
+	devinfo.cbSize = sizeof(devinfo);
+	if (!SetupDiOpenDeviceInfo(hdevinfoset, pinfo->device_id, NULL, 0, &devinfo)) {
+		SetupDiDestroyDeviceInfoList(hdevinfoset);
+		return FALSE;
+	}
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+	return IsEqualGUID(&devinfo.ClassGuid, &guid_class);
+}
+
+static int
+bind_driver_package(drv_info_t *pinfo)
+{
+	char	*inf_path;
+	char	hwid[64];
+	BOOL	reboot_required = FALSE;
+	size_t	hwid_len;
+
+	inf_path = get_source_inf_path(pinfo);
+	if (inf_path == NULL) {
+		install_last_error = ERROR_FILE_NOT_FOUND;
+		return ERR_GENERAL;
+	}
+
+	/* pinfo->hwid is a MULTI_SZ; UpdateDriver wants a single ID. */
+	hwid_len = strlen(pinfo->hwid);
+	if (hwid_len >= sizeof(hwid)) {
+		free(inf_path);
+		install_last_error = ERROR_INVALID_PARAMETER;
+		return ERR_GENERAL;
+	}
+	memcpy(hwid, pinfo->hwid, hwid_len + 1);
+
+	if (hwid_bound_to_foreign_driver(pinfo)) {
+		free(inf_path);
+		install_last_error = ERROR_NOT_SUPPORTED;
+		dbg("refuse to bind %s because a non-SWUSB device already uses this hardware id", pinfo->name);
+		return ERR_GENERAL;
+	}
+
+	if (!UpdateDriverForPlugAndPlayDevices(NULL, hwid, inf_path,
+			INSTALLFLAG_FORCE | INSTALLFLAG_NONINTERACTIVE, &reboot_required)) {
+		install_last_error = GetLastError();
+		dbg("failed to bind %s driver: 0x%lx", pinfo->name, install_last_error);
+		free(inf_path);
+		if (install_last_error == ERROR_ACCESS_DENIED)
+			return ERR_ACCESS;
+		return ERR_GENERAL;
+	}
+	free(inf_path);
+	return 0;
+}
+
+static BOOL
+remove_existing_device(drv_info_t *pinfo)
+{
+	HDEVINFO	hdevinfoset;
+	SP_DEVINFO_DATA	devinfo;
+
+	hdevinfoset = SetupDiCreateDeviceInfoList(NULL, NULL);
+	if (hdevinfoset == INVALID_HANDLE_VALUE) {
+		install_last_error = GetLastError();
+		return FALSE;
+	}
+
+	memset(&devinfo, 0, sizeof(SP_DEVINFO_DATA));
+	devinfo.cbSize = sizeof(SP_DEVINFO_DATA);
+	if (!SetupDiOpenDeviceInfo(hdevinfoset, pinfo->device_id, NULL, 0, &devinfo)) {
+		SetupDiDestroyDeviceInfoList(hdevinfoset);
+		return TRUE;
+	}
+
+	if (!DiUninstallDevice(NULL, hdevinfoset, &devinfo, 0, NULL)) {
+		install_last_error = GetLastError();
+		dbg("cannot remove existing %s device: 0x%lx", pinfo->name, install_last_error);
+		SetupDiDestroyDeviceInfoList(hdevinfoset);
+		return FALSE;
+	}
+	SetupDiDestroyDeviceInfoList(hdevinfoset);
+	return TRUE;
+}
+
 static int
 install_device(drv_info_t *pinfo)
 {
 	HDEVINFO	hdevinfoset;
 	SP_DEVINFO_DATA	devinfo;
-	GUID	guid_system;
+	GUID	guid_class;
 	int	ret;
 
-	setup_guid(pinfo->devclass, &guid_system);
+	install_last_error = 0;
 
-	hdevinfoset = SetupDiGetClassDevs(&guid_system, NULL, NULL, 0);
-	if (hdevinfoset == INVALID_HANDLE_VALUE) {
-		dbg("failed to create devinfoset");
+	if (!setup_guid(pinfo->devclass, &guid_class)) {
+		install_last_error = GetLastError();
 		return ERR_GENERAL;
 	}
 
-	ret = create_devinfo(pinfo, &guid_system, hdevinfoset, &devinfo);
+	/* The leftover ROOT\SWUSB node may still be USB class from the previous INF. */
+	hdevinfoset = SetupDiCreateDeviceInfoList(NULL, NULL);
+	if (hdevinfoset == INVALID_HANDLE_VALUE) {
+		install_last_error = GetLastError();
+		return ERR_GENERAL;
+	}
+	memset(&devinfo, 0, sizeof(SP_DEVINFO_DATA));
+	devinfo.cbSize = sizeof(SP_DEVINFO_DATA);
+	if (SetupDiOpenDeviceInfo(hdevinfoset, pinfo->device_id, NULL, 0, &devinfo)) {
+		if (!IsEqualGUID(&devinfo.ClassGuid, &guid_class)) {
+			SetupDiDestroyDeviceInfoList(hdevinfoset);
+			if (!remove_existing_device(pinfo))
+				return ERR_GENERAL;
+		}
+		else {
+			SetupDiDestroyDeviceInfoList(hdevinfoset);
+			ret = bind_driver_package(pinfo);
+			if (ret)
+				return ret;
+			if (!device_has_expected_class(pinfo)) {
+				install_last_error = ERROR_INVALID_PARAMETER;
+				dbg("%s device class does not match %s", pinfo->name, pinfo->devclass);
+				return ERR_GENERAL;
+			}
+			return 0;
+		}
+	}
+	else {
+		SetupDiDestroyDeviceInfoList(hdevinfoset);
+	}
+
+	hdevinfoset = SetupDiGetClassDevs(&guid_class, NULL, NULL, 0);
+	if (hdevinfoset == INVALID_HANDLE_VALUE) {
+		install_last_error = GetLastError();
+		dbg("failed to create devinfoset: 0x%lx", install_last_error);
+		return ERR_GENERAL;
+	}
+
+	ret = create_devinfo(pinfo, &guid_class, hdevinfoset, &devinfo);
 	if (ret) {
 		SetupDiDestroyDeviceInfoList(hdevinfoset);
 		return ret;
 	}
 
 	if (!SetupDiSetDeviceRegistryProperty(hdevinfoset, &devinfo, SPDRP_HARDWAREID, pinfo->hwid, (DWORD)(strlen(pinfo->hwid) + 2))) {
-		dbg("failed to set hw id: 0x%lx", GetLastError());
+		install_last_error = GetLastError();
+		dbg("failed to set hw id: 0x%lx", install_last_error);
 		SetupDiDestroyDeviceInfoList(hdevinfoset);
 		return ERR_GENERAL;
 	}
 	if (!SetupDiCallClassInstaller(DIF_REGISTERDEVICE, hdevinfoset, &devinfo)) {
-		dbg("failed to register: 0x%lx", GetLastError());
+		install_last_error = GetLastError();
+		dbg("failed to register: 0x%lx", install_last_error);
 		SetupDiDestroyDeviceInfoList(hdevinfoset);
 		return ERR_GENERAL;
 	}
 	if (!DiInstallDevice(NULL, hdevinfoset, &devinfo, NULL, 0, NULL)) {
-		dbg("failed to install: 0x%lx", GetLastError());
+		install_last_error = GetLastError();
+		dbg("failed to install: 0x%lx", install_last_error);
 		SetupDiDestroyDeviceInfoList(hdevinfoset);
+		ret = bind_driver_package(pinfo);
+	}
+	else {
+		SetupDiDestroyDeviceInfoList(hdevinfoset);
+		/* DiInstallDevice may pick an older USB-class SWUSB package with the same HWID. */
+		ret = bind_driver_package(pinfo);
+	}
+	if (ret)
+		return ret;
+	if (!device_has_expected_class(pinfo)) {
+		install_last_error = ERROR_INVALID_PARAMETER;
+		dbg("%s device class does not match %s", pinfo->name, pinfo->devclass);
 		return ERR_GENERAL;
 	}
-	SetupDiDestroyDeviceInfoList(hdevinfoset);
 	return 0;
 }
 
@@ -364,12 +857,6 @@ install_vhci(int type)
 	drv_info_t	*pinfo = &drv_infos[type];
 	int	ret;
 
-	if (is_exist_device(pinfo)) {
-		if (force)
-			return 0;
-		err("%s driver already exist", pinfo->name);
-		return 3;
-	}
 	if (is_exist_driver_package(pinfo)) {
 		if (force)
 			uninstall_driver_package(pinfo);
@@ -396,12 +883,13 @@ install_vhci(int type)
 			err("access denied: make sure you are running as administrator");
 			break;
 		default:
-			err("cannot install %s device", pinfo->name);
+			err("cannot install %s device (0x%lx)", pinfo->name, install_last_error);
 			break;
 		}
 		return 4;
 	}
 
+	remove_unused_swusb_packages(pinfo);
 	return 0;
 }
 
@@ -449,6 +937,7 @@ install_vhci_wdm(void)
 	if (ret != 0)
 		return ret;
 
+	remove_legacy_swusb_children();
 	info("vhci(wdm) driver installed successfully");
 	return 0;
 }
@@ -515,6 +1004,7 @@ uninstall_vhci_wdm(void)
 	if (ret != 0)
 		return ret;
 
+	remove_legacy_swusb_children();
 	info("vhci(wdm) drivers uninstalled");
 	return 0;
 }

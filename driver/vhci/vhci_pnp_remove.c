@@ -8,6 +8,7 @@
 extern NTSTATUS dereg_wmi(pvhci_dev_t vhci);
 
 extern PAGEABLE void vhub_detach_vpdo(pvhub_dev_t vhub, pvpdo_dev_t vpdo);
+extern void vhub_mark_unplugged_all_vpdos(pvhub_dev_t vhub);
 
 static PAGEABLE void
 complete_pending_read_irp(pvpdo_dev_t vpdo)
@@ -129,6 +130,28 @@ invalidate_vpdo(pvpdo_dev_t vpdo)
 }
 
 static PAGEABLE void
+remove_internal_controllers(pvdev_t root)
+{
+	pvhci_dev_t	vhci;
+	pvhub_dev_t	vhub;
+
+	vhub = (pvhub_dev_t)vhci_find_vdev(root->Self->DriverObject, VDEV_VHUB);
+	if (vhub != NULL) {
+		vhub_mark_unplugged_all_vpdos(vhub);
+		SET_NEW_PNP_STATE(&vhub->common, Deleted);
+		invalidate_vhub(vhub);
+		IoDeleteDevice(vhub->common.Self);
+	}
+
+	vhci = (pvhci_dev_t)vhci_find_vdev(root->Self->DriverObject, VDEV_VHCI);
+	if (vhci != NULL) {
+		SET_NEW_PNP_STATE(&vhci->common, Deleted);
+		invalidate_vhci(vhci);
+		IoDeleteDevice(vhci->common.Self);
+	}
+}
+
+static PAGEABLE void
 remove_device(pvdev_t vdev)
 {
 	if (vdev->child_pdo != NULL) {
@@ -144,6 +167,9 @@ remove_device(pvdev_t vdev)
 	}
 
 	switch (vdev->type) {
+	case VDEV_ROOT:
+		remove_internal_controllers(vdev);
+		break;
 	case VDEV_VHCI:
 		invalidate_vhci((pvhci_dev_t)vdev);
 		break;

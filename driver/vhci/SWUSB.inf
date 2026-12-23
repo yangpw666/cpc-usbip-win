@@ -5,10 +5,10 @@
 ;--*/
 [Version]
 Signature="$WINDOWS NT$"
-Class=USB
-ClassGuid={36FC9E60-C465-11CF-8056-444553540000}
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
 
-Provider=%Provider%
+Provider=%SWUSB_Provider%
 CatalogFile=SWUSB.cat
 
 PnpLockDown=1
@@ -18,8 +18,6 @@ PnpLockDown=1
 
 [Standard.NT$ARCH$]
 %root_DeviceDesc%=SWUSB_Device, root\SWUSB
-%DeviceDesc%=SWUSB_Device, SWUSB\vhci
-%vhub_DeviceDesc%=SWUSB_Device, USB\ROOT_HUB&VID_1209&PID_8250&REV_0000
 
 [DestinationDirs]
 DefaultDestDir = 12
@@ -48,7 +46,7 @@ AddService = SWUSB,%SPSVCINST_ASSOCSERVICE%, SWUSB_Service_Inst
 
 ; -------------- vhci driver install sections
 [SWUSB_Service_Inst]
-DisplayName    = %ServiceDesc%
+DisplayName    = %SWUSB_ServiceDesc%
 ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
 StartType      = 3               ; SERVICE_DEMAND_START
 ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
@@ -57,11 +55,9 @@ LoadOrderGroup = Extended Base
 
 [Strings]
 SPSVCINST_ASSOCSERVICE= 0x00000002
-Provider = "SWUSB"
+SWUSB_Provider = "SWUSB"
 StdMfg = "SWUSB"
 DiskId1 = "SWUSB Disk"
-root_DeviceDesc = "SWUSB Root"
-DeviceDesc = "SWUSB Virtual Host Controller"
-vhub_DeviceDesc = "SWUSB Virtual Root Hub"
-ServiceDesc = "SWUSB Service"
+root_DeviceDesc = "SWUSB"
+SWUSB_ServiceDesc = "SWUSB Service"
 DisplayClassName = "SWUSB"

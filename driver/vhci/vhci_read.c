@@ -1,4 +1,5 @@
 #include "vhci.h"
+#include "vhci_dev.h"
 
 #include "usbip_proto.h"
 #include "usbreq.h"
@@ -1008,15 +1009,14 @@ vhci_read(__in PDEVICE_OBJECT devobj, __in PIRP irp)
 
 	DBGI(DBG_GENERAL | DBG_READ, "vhci_read: Enter: len:%u, irp:%p\n", irpstack->Parameters.Read.Length, irp);
 
-	if (!IS_DEVOBJ_VHCI(devobj)) {
+	vhci = vhci_from_devobj(devobj);
+	if (vhci == NULL) {
 		DBGE(DBG_READ, "read for non-vhci is not allowed\n");
 
 		irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST;
 		IoCompleteRequest(irp, IO_NO_INCREMENT);
 		return STATUS_INVALID_DEVICE_REQUEST;
 	}
-
-	vhci = DEVOBJ_TO_VHCI(devobj);
 
 	// Check to see whether the bus is removed
 	if (vhci->common.DevicePnPState == Deleted) {
