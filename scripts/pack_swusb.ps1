@@ -8,9 +8,9 @@ param(
 )
 
 # Builds the WDM vhci driver and its installer, then packages them as SWUSB:
-#   dist\SWUSB\{SWUSB.sys,SWUSB.inf,SWUSB_root.inf,SWUSB.cat,mg-usbip.exe,SWUSB_attacher.exe,
-#               SWUSB_test.cer}
+#   dist\SWUSB\{SWUSB.sys,SWUSB.inf,SWUSB.cat,mg-usbip.exe,SWUSB_test.cer}
 #   dist\SWUSB-x64.zip
+# Intermediate compile files are written to build\ by scripts\build.ps1.
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -43,23 +43,18 @@ $signtool = Find-Tool "signtool.exe"
 $env:PATH = "$(Split-Path -Parent $inf2cat);$(Split-Path -Parent $signtool);$env:PATH"
 
 if (-not $SkipBuild) {
-  $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-  $msbuild = & $vswhere -latest -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-  if (-not $msbuild) { throw "MSBuild not found" }
-  # gencat.bat signs inside the build; signing is done below so the catalog matches the final sys.
-  $env:USBIP_WIN_SKIP_SIGN = "1"
-  foreach ($proj in @("driver\vhci\usbip_vhci.vcxproj", "userspace\src\usbip\usbip.vcxproj",
-                      "userspace\src\attacher\attacher.vcxproj")) {
-    Write-Host "[swusb][I] build $proj $Configuration|$platform"
-    & $msbuild (Join-Path $root $proj) /nologo /m /v:minimal `
-      "/p:Configuration=$Configuration" "/p:Platform=$platform" "/p:SolutionDir=$root\"
-    if ($LASTEXITCODE -ne 0) { throw "build failed: $proj" }
+  $buildArgs = @{
+    Configuration = $Configuration
+    Platform = $platform
+    Target = "swusb"
+    SkipSign = $true
   }
+  & (Join-Path $PSScriptRoot "build.ps1") @buildArgs
 }
 
 if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item -ItemType Directory -Force $dist | Out-Null
-foreach ($f in @("SWUSB.sys", "SWUSB.inf", "SWUSB_root.inf", "mg-usbip.exe", "SWUSB_attacher.exe")) {
+foreach ($f in @("SWUSB.sys", "SWUSB.inf", "mg-usbip.exe")) {
   $src = Join-Path $out $f
   if (-not (Test-Path $src)) { throw "missing build output $src" }
   Copy-Item $src $dist

@@ -33,7 +33,61 @@
   - Right-click on the `Project > Properties > Driver Signing > Test Certificate`
   - Browse to `driver/usbip_test.pfx` (password: usbip)
 - Build solution or desired project
-- All output files are created under {Debug,Release}/{x64,x86} folder.
+- Final binaries are created under `{Debug,Release}/{x64,Win32}`.
+- Compiler intermediate files (`.obj`, `.tlog`, WPP generated headers) are created under `build/{Debug,Release}/{x64,Win32}/{project}/`.
+
+### Scripted build
+
+Requires Visual Studio with MSBuild, plus Windows SDK/WDK (or the sibling `usbip-win2` NuGet packages used by `Directory.Build.props`).
+
+```powershell
+# Build SWUSB client components (default: Release x64)
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+
+# Build the full solution
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Target all
+
+# Other configurations
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Configuration Debug -Platform x64
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Rebuild
+```
+
+Outputs:
+
+- Intermediate files: `build\<Configuration>\<Platform>\<Project>\`
+- Final binaries: `<Configuration>\<Platform>\` (for example `Release\x64\SWUSB.sys`, `mg-usbip.exe`)
+
+### SWUSB packaging
+
+`scripts\pack_swusb.ps1` builds the WDM client (unless `-SkipBuild` is set), signs the driver, generates the catalog, and writes the install package.
+
+```powershell
+# Build, sign and pack (uses driver\usbip_test.pfx, password usbip)
+powershell -ExecutionPolicy Bypass -File scripts\pack_swusb.ps1
+
+# Pack existing Release x64 outputs without rebuilding
+powershell -ExecutionPolicy Bypass -File scripts\pack_swusb.ps1 -SkipBuild
+
+# Skip catalog/driver signing
+powershell -ExecutionPolicy Bypass -File scripts\pack_swusb.ps1 -SkipSign
+```
+
+Package contents:
+
+- `dist\SWUSB\SWUSB.sys`
+- `dist\SWUSB\SWUSB.inf`
+- `dist\SWUSB\SWUSB.cat`
+- `dist\SWUSB\mg-usbip.exe`
+- `dist\SWUSB\SWUSB_test.cer` (when signing is enabled)
+- `dist\SWUSB-x64.zip`
+
+Install from the unpacked `dist\SWUSB` folder with administrator PowerShell:
+
+```powershell
+.\mg-usbip.exe install -w
+```
+
+`build/`, `dist/`, `Debug/` and `Release/` are local artifacts and are not committed.
 
 ## Install
 

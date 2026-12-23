@@ -3,7 +3,7 @@
 #include "basetype.h"
 #include "vhci_dev.h"
 
-#define HWID_ROOT	L"SWUSB\\root"
+#define HWID_ROOT	L"root\\SWUSB"
 #define HWID_VHCI	L"SWUSB\\vhci"
 
 #define VHUB_PREFIX	L"USB\\ROOT_HUB"

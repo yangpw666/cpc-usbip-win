@@ -17,6 +17,7 @@ PnpLockDown=1
 %StdMfg%=Standard,NT$ARCH$
 
 [Standard.NT$ARCH$]
+%root_DeviceDesc%=SWUSB_Device, root\SWUSB
 %DeviceDesc%=SWUSB_Device, SWUSB\vhci
 %vhub_DeviceDesc%=SWUSB_Device, USB\ROOT_HUB&VID_1209&PID_8250&REV_0000
 
@@ -59,6 +60,7 @@ SPSVCINST_ASSOCSERVICE= 0x00000002
 Provider = "SWUSB"
 StdMfg = "SWUSB"
 DiskId1 = "SWUSB Disk"
+root_DeviceDesc = "SWUSB Root"
 DeviceDesc = "SWUSB Virtual Host Controller"
 vhub_DeviceDesc = "SWUSB Virtual Root Hub"
 ServiceDesc = "SWUSB Service"

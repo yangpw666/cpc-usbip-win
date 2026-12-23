@@ -20,6 +20,7 @@
  */
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "usbip_windows.h"
 
@@ -166,6 +167,9 @@ int main(int argc, char *argv[])
 
 	usbip_progname = "usbip";
 	usbip_use_stderr = 1;
+
+	if (argc >= 2 && strcmp(argv[1], "--swusb-forward") == 0)
+		return usbip_run_forwarder();
 
 	opterr = 0;
 	for (;;) {

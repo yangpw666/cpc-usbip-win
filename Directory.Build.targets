@@ -2,6 +2,8 @@
 <!-- Re-force after WDK Toolset.props which defaults Driver_SpectreMitigation to Spectre -->
 <Project>
   <PropertyGroup>
+    <!-- Compiler intermediates (.obj/.tlog/WPP) stay under repo-root build/. -->
+    <IntDir>$([MSBuild]::EnsureTrailingSlash('$(MSBuildThisFileDirectory)build'))$(Configuration)\$(Platform)\$(MSBuildProjectName)\</IntDir>
     <Driver_SpectreMitigation>false</Driver_SpectreMitigation>
     <SpectreMitigation>false</SpectreMitigation>
     <SignMode>Off</SignMode>

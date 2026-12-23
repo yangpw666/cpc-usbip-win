@@ -4,5 +4,7 @@
 /.vs
 /Debug
 /Release
+/build
 .wdk-overlay
 /dist
+/tmp

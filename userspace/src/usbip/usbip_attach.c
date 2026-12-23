@@ -19,6 +19,7 @@
 #include "usbip_windows.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 
 #include "usbip_common.h"
 #include "usbip_network.h"
@@ -28,24 +29,19 @@
 
 #include "usbip_dscr.h"
 
-#define ATTACHER	"SWUSB_attacher.exe"
+#define FORWARD_FLAG	"--swusb-forward"
 
-/* SWUSB: resolve the attacher next to this executable instead of the current directory, so
- * services can run mg-usbip.exe from any working directory. */
+/* SWUSB: relaunch this executable as the background forwarder, so a single
+ * mg-usbip.exe is enough and services can run it from any working directory. */
 static const char *
-attacher_path(void)
+self_path(void)
 {
 	static char	path[MAX_PATH];
-	char	*sep;
 	DWORD	len;
 
 	len = GetModuleFileNameA(NULL, path, MAX_PATH);
 	if (len == 0 || len >= MAX_PATH)
-		return ATTACHER;
-	sep = strrchr(path, '\\');
-	if (sep == NULL || (size_t)(sep + 1 - path) + sizeof(ATTACHER) > MAX_PATH)
-		return ATTACHER;
-	strcpy_s(sep + 1, MAX_PATH - (sep + 1 - path), ATTACHER);
+		return NULL;
 	return path;
 }
 
@@ -243,6 +239,12 @@ execute_attacher(HANDLE hdev, SOCKET sockfd, int rhport)
 	HANDLE	hdev_attacher, sockfd_attacher;
 	BOOL	res;
 	int	ret = ERR_GENERAL;
+	const char	*exe;
+	char	cmdline[MAX_PATH + 32];
+
+	exe = self_path();
+	if (exe == NULL)
+		return ERR_GENERAL;
 
 	if (!create_pipe(&hRead, &hWrite))
 		return ERR_GENERAL;
@@ -253,7 +255,8 @@ execute_attacher(HANDLE hdev, SOCKET sockfd, int rhport)
 	si.dwFlags = STARTF_USESTDHANDLES;
 	ZeroMemory(&pi, sizeof(pi));
 
-	res = CreateProcessA(attacher_path(), NULL, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+	snprintf(cmdline, sizeof(cmdline), "\"%s\" %s", exe, FORWARD_FLAG);
+	res = CreateProcessA(exe, cmdline, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
 	if (!res) {
 		DWORD	err = GetLastError();
 		if (err == ERROR_FILE_NOT_FOUND)
@@ -330,10 +333,10 @@ attach_device(const char *host, const char *busid, const char *serial, BOOL ters
 	else {
 		switch (ret) {
 		case ERR_NOTEXIST:
-			err(ATTACHER " not found");
+			err("failed to relaunch forwarder");
 			break;
 		default:
-			err("failed to running " ATTACHER);
+			err("failed to start forwarder");
 			break;
 		}
 		ret = 4;
@@ -347,11 +350,7 @@ attach_device(const char *host, const char *busid, const char *serial, BOOL ters
 static BOOL
 check_attacher(void)
 {
-	DWORD	bintype;
-
-	if (!GetBinaryTypeA(attacher_path(), &bintype))
-		return FALSE;
-	return TRUE;
+	return self_path() != NULL;
 }
 
 int usbip_attach(int argc, char *argv[])
@@ -406,7 +405,7 @@ int usbip_attach(int argc, char *argv[])
 	}
 
 	if (!check_attacher()) {
-		err(ATTACHER " not found");
+		err("cannot resolve mg-usbip.exe path");
 		return 126;
 	}
 	return attach_device(host, busid, serial, terse);

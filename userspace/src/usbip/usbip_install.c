@@ -25,7 +25,7 @@ typedef struct {
 } drv_info_t;
 
 static drv_info_t	drv_infos[] = {
-	{ "root", "SWUSB_root.inf", "Standard.NTamd64", "SWUSB Root", "SWUSB\\root\0", "ROOT\\SWUSB\\root", "System" },
+	{ "root", "SWUSB.inf", "Standard.NTamd64", "SWUSB Root", "root\\SWUSB\0", "ROOT\\SWUSB\\root", "USB" },
 	{ "vhci(wdm)", "SWUSB.inf", "Standard.NTamd64", "SWUSB Virtual Host Controller", "SWUSB\\vhci", NULL, NULL },
 	{ "vhci(ude)", "usbip_vhci_ude.inf", "Standard.NTamd64", "usbip-win VHCI(ude)", "root\\vhci_ude", "ROOT\\USB\\0000", "USB" }
 };
@@ -423,7 +423,7 @@ check_files(const char *fnames[], BOOL verbose)
 static BOOL
 check_files_wdm(BOOL verbose)
 {
-	const char	*fnames[] = { "SWUSB.sys", "SWUSB.inf", "SWUSB.cat", "SWUSB_root.inf", NULL };
+	const char	*fnames[] = { "SWUSB.sys", "SWUSB.inf", "SWUSB.cat", NULL };
 
 	return check_files(fnames, verbose);
 }
@@ -444,21 +444,6 @@ install_vhci_wdm(void)
 	if (!check_files_wdm(TRUE)) {
 		err("cannot install vhci(wdm) driver");
 		return 2;
-	}
-	ret = install_driver_package(&drv_infos[DRIVER_VHCI_WDM]);
-	if (ret < 0) {
-		switch (ret) {
-		case ERR_ACCESS:
-			err("access denied: make sure you are running as administrator");
-			break;
-		case ERR_CERTIFICATE:
-			err("\"USBIP Test\" certificate not found. Please install first!");
-			break;
-		default:
-			err("cannot install vhci driver package");
-			break;
-		}
-		return 5;
 	}
 	ret = install_vhci(DRIVER_ROOT);
 	if (ret != 0)
@@ -529,10 +514,6 @@ uninstall_vhci_wdm(void)
 	ret = uninstall_vhci(DRIVER_ROOT);
 	if (ret != 0)
 		return ret;
-	if (!uninstall_driver_package(&drv_infos[DRIVER_VHCI_WDM])) {
-		err("cannot uninstall vhci(wdm) driver package");
-		return 5;
-	}
 
 	info("vhci(wdm) drivers uninstalled");
 	return 0;
